@@ -1,0 +1,6 @@
+{
+  "name": "Street Drift Online",
+  "description": "3D browser drift racing game in PlayStation 2 style featuring real-world mountain roads starting with the Chuysky Tract.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

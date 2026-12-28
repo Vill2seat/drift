@@ -1,0 +1,80 @@
+import type { PhysicsSurfaceId, SurfaceProperties } from './types.ts';
+
+/**
+ * Calibrated physical friction & Pacejka curve parameters for 5 real road surfaces.
+ */
+export const SURFACE_CATALOG: Record<PhysicsSurfaceId, SurfaceProperties> = {
+  asphalt: {
+    id: 'asphalt',
+    label: 'Асфальт',
+    muLong: 1.04,
+    muLat: 1.02,
+    stiffnessMult: 1.0,
+    shapeC: 1.48,
+    curvatureE: -0.25,
+    rollingResistance: 0.014,
+    particleColorHex: 0xf1f3f6,
+    leavesRubberMarks: true,
+    groundTintHex: '#2e333c',
+  },
+  wet_asphalt: {
+    id: 'wet_asphalt',
+    label: 'Мокрый асфальт',
+    muLong: 0.72,
+    muLat: 0.7,
+    stiffnessMult: 0.86,
+    shapeC: 1.42,
+    curvatureE: -0.1,
+    rollingResistance: 0.018,
+    particleColorHex: 0xcbe3f5,
+    leavesRubberMarks: false,
+    groundTintHex: '#1f2630',
+  },
+  gravel: {
+    id: 'gravel',
+    label: 'Гравий',
+    muLong: 0.62,
+    muLat: 0.58,
+    stiffnessMult: 0.62,
+    shapeC: 1.32,
+    curvatureE: 0.25,
+    rollingResistance: 0.036,
+    particleColorHex: 0xb9a382,
+    leavesRubberMarks: false,
+    groundTintHex: '#6b6052',
+  },
+  dirt: {
+    id: 'dirt',
+    label: 'Грязь',
+    muLong: 0.52,
+    muLat: 0.48,
+    stiffnessMult: 0.56,
+    shapeC: 1.28,
+    curvatureE: 0.3,
+    rollingResistance: 0.045,
+    particleColorHex: 0x6e543b,
+    leavesRubberMarks: false,
+    groundTintHex: '#4f3e2f',
+  },
+  snow: {
+    id: 'snow',
+    label: 'Снег',
+    muLong: 0.38,
+    muLat: 0.34,
+    stiffnessMult: 0.48,
+    shapeC: 1.22,
+    curvatureE: 0.38,
+    rollingResistance: 0.028,
+    particleColorHex: 0xeaf4ff,
+    leavesRubberMarks: false,
+    groundTintHex: '#cbd8e6',
+  },
+};
+
+export const SURFACE_LIST: SurfaceProperties[] = [
+  SURFACE_CATALOG.asphalt,
+  SURFACE_CATALOG.wet_asphalt,
+  SURFACE_CATALOG.gravel,
+  SURFACE_CATALOG.dirt,
+  SURFACE_CATALOG.snow,
+];
