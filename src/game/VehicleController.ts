@@ -8,6 +8,7 @@ import {
   type PhysicsWorldMode,
   type WheelTelemetry,
 } from '../shared/physics/index.ts';
+import { sampleRoadColliderSurface } from '../shared/roadCollider.ts';
 import { findClosestTrackPoint, sampleRoadSurfaceY, type BuiltTrackData } from '../shared/trackMath.ts';
 import type { SurfaceType, TrackSample } from '../shared/types.ts';
 import { resolvePhysicsProfile } from '../shared/vehicles/resolveProfile.ts';
@@ -290,6 +291,115 @@ export class VehicleController {
     this.prevPose = this.capturePose();
   }
 
+  /**
+   * Places the vehicle cleanly on a staggered 2-column starting grid slot (0..7)
+   * so up to 8 multiplayer cars spawn without overlapping.
+   */
+  public spawnAtGridSlot(slotIndex: number): void {
+    this.resetToStart();
+    const clampedSlot = Math.max(0, Math.min(7, Math.floor(slotIndex)));
+    const row = Math.floor(clampedSlot / 2);
+    const col = clampedSlot % 2 === 0 ? -1 : 1;
+    const baseSampleIdx = Math.max(4, Math.min(this.track.samples.length - 12, 8 - row * 2));
+    const sm = this.track.samples[baseSampleIdx];
+    const lat = col * Math.min(2.6, Math.max(1.8, sm.width * 0.24));
+    const startX = sm.pos.x + sm.right.x * lat;
+    const startZ = sm.pos.z + sm.right.z * lat;
+    const hit = this.track.collider
+      ? sampleRoadColliderSurface(this.track.collider, startX, sm.pos.y, startZ)
+      : null;
+    const startY = hit ? hit.y : sampleRoadSurfaceY(sm, lat);
+
+    this.state.x = startX;
+    this.state.y = startY;
+    this.state.z = startZ;
+    this.state.yaw = Math.atan2(-sm.tangent.x, -sm.tangent.z);
+    this.state.trackIndex = baseSampleIdx;
+    this.state.trackS = sm.s;
+    this.state.lateralOffset = lat;
+    this.state.bank = hit ? hit.bank : sm.bank;
+    this.state.slope = hit ? hit.slope : sm.slope;
+    this.state.sample = sm;
+    this.prevPose = this.capturePose();
+  }
+
+  /** Soft horizontal impulse used by the authoritative server for car-to-car separation. */
+  public applyExternalImpulse(dx: number, dz: number, dvx: number, dvz: number): void {
+    this.state.x += dx;
+    this.state.z += dz;
+    this.state.vx += dvx;
+    this.state.vz += dvz;
+    const fx = -Math.sin(this.state.yaw);
+    const fz = -Math.cos(this.state.yaw);
+    const rx = Math.cos(this.state.yaw);
+    const rz = -Math.sin(this.state.yaw);
+    this.state.forwardSpeed = this.state.vx * fx + this.state.vz * fz;
+    this.state.lateralSpeed = this.state.vx * rx + this.state.vz * rz;
+    this.state.speedMs = Math.hypot(this.state.vx, this.state.vz);
+    this.state.speedKmh = this.state.speedMs * 3.6;
+  }
+
+  /**
+   * Restores core kinematic state from a compact authoritative server snapshot
+   * during client-side prediction rollback & replay.
+   */
+  public applyAuthoritativeCorrection(auth: {
+    x: number;
+    y: number;
+    z: number;
+    vx: number;
+    vz: number;
+    yaw: number;
+    angularVel: number;
+    speedKmh: number;
+    rpm: number;
+    gear: number;
+    steerAngle: number;
+    roadPitch: number;
+    roadRoll: number;
+    trackS: number;
+    lateralOffset: number;
+  }): void {
+    const s = this.state;
+    s.x = auth.x;
+    s.y = auth.y;
+    s.z = auth.z;
+    s.vx = auth.vx;
+    s.vz = auth.vz;
+    s.yaw = auth.yaw;
+    s.angularVel = auth.angularVel;
+    s.steerAngleRad = auth.steerAngle;
+    s.roadPitchRad = auth.roadPitch;
+    s.roadRollRad = auth.roadRoll;
+    s.trackS = auth.trackS;
+    s.lateralOffset = auth.lateralOffset;
+
+    const fx = -Math.sin(s.yaw);
+    const fz = -Math.cos(s.yaw);
+    const rx = Math.cos(s.yaw);
+    const rz = -Math.sin(s.yaw);
+    s.forwardSpeed = s.vx * fx + s.vz * fz;
+    s.lateralSpeed = s.vx * rx + s.vz * rz;
+    s.speedMs = Math.hypot(s.vx, s.vz);
+    s.speedKmh = s.speedMs * 3.6;
+    s.gear = auth.gear;
+    s.rpm = Math.max(this.spec.engine.idleRpm, Math.min(this.spec.engine.redlineRpm, auth.rpm));
+    this.engineOmega = (s.rpm * Math.PI) / 30;
+    const wR = Math.max(0.2, this.spec.wheels.rearWheelRadiusM);
+    const wOmega = s.forwardSpeed / wR;
+    for (const w of s.wheels) {
+      w.omega = wOmega;
+    }
+    if (this.worldMode !== 'skidpad') {
+      const closest = findClosestTrackPoint(this.track, s.x, s.y, s.z);
+      s.trackIndex = closest.index;
+      s.sample = closest.sample;
+      s.bank = closest.sample.bank;
+      s.slope = closest.sample.slope;
+    }
+    this.prevPose = this.capturePose();
+  }
+
   /** Instant proving-ground scenarios for testing acceleration, braking, cornering, and drift. */
   public resetSkidpadScenario(preset: 'standing' | 'rolling_80' | 'drift_entry'): void {
     this.worldMode = 'skidpad';
@@ -567,6 +677,7 @@ export class VehicleController {
     let closestIdx = s.trackIndex;
     let latOffset = 0;
 
+    let surfaceNormal: { x: number; y: number; z: number } | null = null;
     if (this.worldMode === 'skidpad') {
       surfaceId = this.skidpadSurfaceId;
       legacySurface = surfaceId === 'gravel' || surfaceId === 'dirt' ? 'shoulder' : 'asphalt';
@@ -575,13 +686,23 @@ export class VehicleController {
       sample = closest.sample;
       closestIdx = closest.index;
       latOffset = closest.lateralOffset;
-      const halfRoad = sample.width * 0.5;
-      if (Math.abs(latOffset) > halfRoad - 0.15) {
-        legacySurface = 'shoulder';
-        surfaceId = 'gravel';
+
+      const cHit = this.track.collider
+        ? sampleRoadColliderSurface(this.track.collider, s.x, s.y, s.z)
+        : null;
+      if (cHit) {
+        surfaceNormal = cHit.normal;
+        legacySurface = cHit.surface;
+        surfaceId = cHit.surface === 'shoulder' ? 'gravel' : 'asphalt';
       } else {
-        legacySurface = 'asphalt';
-        surfaceId = 'asphalt';
+        const halfRoad = sample.width * 0.5;
+        if (Math.abs(latOffset) > halfRoad - 0.15) {
+          legacySurface = 'shoulder';
+          surfaceId = 'gravel';
+        } else {
+          legacySurface = 'asphalt';
+          surfaceId = 'asphalt';
+        }
       }
     }
     const surfaceProps = SURFACE_CATALOG[surfaceId];
@@ -754,8 +875,16 @@ export class VehicleController {
     const totalRatio = gearRatio * finalDrive;
     const drivetrainEff = p.transmission.drivetrainEfficiency;
 
+    const drivetrainLayout = this.spec.drivetrain;
+    const isFwd = drivetrainLayout === 'FWD';
+    const isAwd = drivetrainLayout === 'AWD';
+    const rearTorqueShare = isFwd ? 0 : isAwd ? (this.spec.awdRearTorqueShare ?? 0.72) : 1.0;
+    const frontTorqueShare = 1.0 - rearTorqueShare;
+
+    const avgFrontOmega = (s.wheels[0].omega + s.wheels[1].omega) * 0.5;
     const avgRearOmega = (s.wheels[2].omega + s.wheels[3].omega) * 0.5;
-    const wheelDrivenEngineOmega = avgRearOmega * totalRatio;
+    const drivenOmega = avgFrontOmega * frontTorqueShare + avgRearOmega * rearTorqueShare;
+    const wheelDrivenEngineOmega = drivenOmega * totalRatio;
     const groundEngineOmega = (Math.max(0, forwardVel) / wheelRR) * Math.abs(totalRatio);
     const groundRpm = (groundEngineOmega * 30) / Math.PI;
 
@@ -806,9 +935,12 @@ export class VehicleController {
     // Exact 2-body dry-clutch constraint: when |lockTorque| <= clutchCapacity, plates stay
     // statically locked (zero artificial RPM slip). Above capacity (launch/shift), clutch slips.
     const ratioSq = totalRatio * totalRatio;
-    const rearInertiaTotal = wheelInertiaR * 2;
-    const roadTorqueRear = roadTorque[2] + roadTorque[3];
-    const invEff = 1 / engineInertia + (ratioSq * drivetrainEff) / rearInertiaTotal;
+    const drivenInertiaTotal =
+      wheelInertiaF * 2 * frontTorqueShare + wheelInertiaR * 2 * rearTorqueShare;
+    const roadTorqueDriven =
+      (roadTorque[0] + roadTorque[1]) * frontTorqueShare +
+      (roadTorque[2] + roadTorque[3]) * rearTorqueShare;
+    const invEff = 1 / engineInertia + (ratioSq * drivetrainEff) / Math.max(0.5, drivenInertiaTotal);
     const omegaDiff = this.engineOmega - wheelDrivenEngineOmega;
     const maxCurveTorque = Math.max(...p.engine.torqueCurve.map((pt) => pt[1]));
     const isLaunchFeather = s.gear === 1 && input.throttle > 0.1 && Math.abs(forwardVel) < 8.5 && rpmAboveIdle < launchSpanRpm;
@@ -818,7 +950,7 @@ export class VehicleController {
       : baseClutchCap;
     const clutchCapacity = Math.min(baseClutchCap, launchCap);
     const lockTorque =
-      (omegaDiff / dt + engineTorque / engineInertia + (totalRatio * roadTorqueRear) / rearInertiaTotal) / invEff;
+      (omegaDiff / dt + engineTorque / engineInertia + (totalRatio * roadTorqueDriven) / Math.max(0.5, drivenInertiaTotal)) / invEff;
     const clutchTorque = Math.max(-clutchCapacity, Math.min(clutchCapacity, lockTorque));
 
     this.engineOmega += ((engineTorque - clutchTorque) / engineInertia) * dt;
@@ -826,10 +958,12 @@ export class VehicleController {
     s.rpm = (this.engineOmega * 30) / Math.PI;
 
     const driveTorqueAtDiff = clutchTorque * totalRatio * drivetrainEff;
+    const frontDriveTotal = driveTorqueAtDiff * frontTorqueShare;
+    const rearDriveTotal = driveTorqueAtDiff * rearTorqueShare;
 
     // 8. Physical Differential Solver (uses car's exact TBR / viscous slope!)
     const diffOut = solveDifferential({
-      driveTorqueNm: driveTorqueAtDiff,
+      driveTorqueNm: rearDriveTotal,
       omegaL: s.wheels[2].omega,
       omegaR: s.wheels[3].omega,
       factoryType: p.differential.type,
@@ -841,8 +975,28 @@ export class VehicleController {
       torqueBiasRatio: p.differential.torqueBiasRatio,
       viscousSlope: p.differential.viscousSlope,
     });
-    s.diffLockActive = diffOut.lockRatio;
-    s.effectiveDiffLabel = diffOut.effectiveTypeLabel;
+    const frontDiffOut =
+      frontTorqueShare > 0
+        ? solveDifferential({
+            driveTorqueNm: frontDriveTotal,
+            omegaL: s.wheels[0].omega,
+            omegaR: s.wheels[1].omega,
+            factoryType: isFwd ? p.differential.type : 'open',
+            override: isFwd ? this.diffOverride : 'open',
+            factoryWelded: false,
+            lockFactor: isFwd ? p.differential.baseLockFactor : 0,
+            roadTorqueMagL: Math.abs(roadTorque[0]),
+            roadTorqueMagR: Math.abs(roadTorque[1]),
+            torqueBiasRatio: p.differential.torqueBiasRatio,
+            viscousSlope: p.differential.viscousSlope,
+          })
+        : { torqueL: 0, torqueR: 0, lockRatio: 0, effectiveTypeLabel: '—', rigidLock: false };
+    s.diffLockActive = isFwd ? frontDiffOut.lockRatio : diffOut.lockRatio;
+    s.effectiveDiffLabel = isFwd
+      ? frontDiffOut.effectiveTypeLabel
+      : isAwd
+        ? `ATTESA ${Math.round(frontTorqueShare * 100)}/${Math.round(rearTorqueShare * 100)} · ${diffOut.effectiveTypeLabel}`
+        : diffOut.effectiveTypeLabel;
 
     // 9. Brakes & Factory ABS Modulation per wheel (8x wheel-spin sub-steps = 960 Hz!)
     // Eliminates explicit-Euler overshoot on low wheel inertia (I_w ≈ 1.0 kg·m²) so ABS holds
@@ -919,7 +1073,8 @@ export class VehicleController {
     const SUB_STEPS = 8;
     const subDt = dt / SUB_STEPS;
 
-    // Front wheels (independent)
+    // Front wheels (driven on FWD & AWD cars, free-rolling on RWD)
+    const frontTorques = [frontDiffOut.torqueL, frontDiffOut.torqueR];
     for (let i = 0; i < 2; i++) {
       const ws = s.wheels[i];
       let om = ws.omega;
@@ -928,7 +1083,7 @@ export class VehicleController {
         const res = evalWheelRoadTorque(i, om);
         lastSlip = res.slipRatio;
         const brakeF = applyAbsModulation(baseBrakeF, res.slipRatio);
-        om = integrateWheelImplicit(om, 0, brakeF, wheelInertiaF, (w) => evalWheelRoadTorque(i, w).torque, subDt);
+        om = integrateWheelImplicit(om, frontTorques[i], brakeF, wheelInertiaF, (w) => evalWheelRoadTorque(i, w).torque, subDt);
       }
       ws.omega = om;
       ws.slipRatio = lastSlip;
@@ -1008,11 +1163,22 @@ export class VehicleController {
     const speedRollingFactor = 1.0 + Math.abs(forwardVel) / 55.0;
     const rollResF = -Math.sign(forwardVel) * Math.min(Math.abs(forwardVel) * 4, 1) * baseRR * speedRollingFactor * pressRollFactor * mass * GRAVITY;
 
-    const fwdDotT = this.worldMode === 'skidpad' ? 0 : fx * sample.tangent.x + fz * sample.tangent.z;
-    const gravitySlopeF = this.worldMode === 'skidpad' ? 0 : -sample.slope * fwdDotT * mass * GRAVITY * 0.65;
+    let gravitySlopeF = 0;
+    let gravityBankR = 0;
+    if (this.worldMode !== 'skidpad') {
+      if (surfaceNormal) {
+        // Exact 3D gravity tangent projection onto the road triangle plane:
+        // plane with upward normal (nx,ny,nz) accelerates downhill along (+nx, +nz) * g
+        gravitySlopeF = (surfaceNormal.x * fx + surfaceNormal.z * fz) * mass * GRAVITY;
+        gravityBankR = (surfaceNormal.x * rx + surfaceNormal.z * rz) * mass * GRAVITY;
+      } else {
+        const fwdDotT = fx * sample.tangent.x + fz * sample.tangent.z;
+        gravitySlopeF = -sample.slope * fwdDotT * mass * GRAVITY * 0.65;
+      }
+    }
 
     totalForceF += aeroDragF + rollResF + gravitySlopeF;
-    totalForceR += aeroDragR;
+    totalForceR += aeroDragR + gravityBankR;
 
     // 11. Integrate Rigid Body Translational & Rotational Motion (Pure Newton-Euler!)
     const ax = totalForceF / mass;
@@ -1089,8 +1255,12 @@ export class VehicleController {
       }
 
       const prevY = s.y;
-      const targetY = sampleRoadSurfaceY(pSample, Math.max(-maxLatOffset, Math.min(maxLatOffset, post.lateralOffset)));
-      // Interpolated track surface is C0-continuous — follow tightly without bouncing
+      const clampedLat = Math.max(-maxLatOffset, Math.min(maxLatOffset, post.lateralOffset));
+      const postHit = this.track.collider
+        ? sampleRoadColliderSurface(this.track.collider, s.x, prevY, s.z)
+        : null;
+      const targetY = postHit ? postHit.y : sampleRoadSurfaceY(pSample, clampedLat);
+      // Ride directly on the exact 3D road/shoulder triangle mesh (or C0 spline fallback)
       s.y = targetY;
       s.vy = (s.y - prevY) / dt;
 
@@ -1099,19 +1269,28 @@ export class VehicleController {
       const nrx = Math.cos(s.yaw);
       const nrz = -Math.sin(s.yaw);
       const fDotT = nfx * pSample.tangent.x + nfz * pSample.tangent.z;
-      const fDotR = nfx * pSample.right.x + nfz * pSample.right.z;
-      const rDotT = nrx * pSample.tangent.x + nrz * pSample.tangent.z;
-      const rDotR = nrx * pSample.right.x + nrz * pSample.right.z;
-      const bankSlope = pSample.right.y / Math.max(0.1, Math.hypot(pSample.right.x, pSample.right.z));
-      s.roadPitchRad = Math.atan(pSample.slope * fDotT + bankSlope * fDotR);
-      s.roadRollRad = Math.atan(bankSlope * rDotR + pSample.slope * rDotT);
+
+      if (postHit) {
+        const n = postHit.normal;
+        const ny = Math.max(0.25, n.y);
+        // Upward normal tilted opposite to slope => surface rises along -n_xz/n_y
+        s.roadPitchRad = Math.atan(-(n.x * nfx + n.z * nfz) / ny);
+        s.roadRollRad = Math.atan(-(n.x * nrx + n.z * nrz) / ny);
+      } else {
+        const fDotR = nfx * pSample.right.x + nfz * pSample.right.z;
+        const rDotT = nrx * pSample.tangent.x + nrz * pSample.tangent.z;
+        const rDotR = nrx * pSample.right.x + nrz * pSample.right.z;
+        const bankSlope = pSample.right.y / Math.max(0.1, Math.hypot(pSample.right.x, pSample.right.z));
+        s.roadPitchRad = Math.atan(pSample.slope * fDotT + bankSlope * fDotR);
+        s.roadRollRad = Math.atan(bankSlope * rDotR + pSample.slope * rDotT);
+      }
 
       s.wrongWay = fDotT < -0.35 && nextSpeed * 3.6 > 12;
       s.trackIndex = post.index;
       s.trackS = pSample.s;
       s.lateralOffset = post.lateralOffset;
-      s.bank = pSample.bank;
-      s.slope = pSample.slope;
+      s.bank = postHit ? postHit.bank : pSample.bank;
+      s.slope = postHit ? postHit.slope : pSample.slope;
       s.sample = pSample;
     }
 

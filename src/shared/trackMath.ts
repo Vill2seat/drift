@@ -1,4 +1,6 @@
+import type { RoadColliderMesh } from './roadCollider.ts';
 import type { DriftZoneDef, TrackPointInput, TrackSample, Vec3 } from './types.ts';
+import type { GeneratedWorldData } from './worldTypes.ts';
 
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
@@ -31,6 +33,8 @@ export interface BuiltTrackData {
   minY: number;
   maxY: number;
   driftZones: DriftZoneDef[];
+  world?: GeneratedWorldData;
+  collider?: RoadColliderMesh;
 }
 
 export interface ClosestTrackResult {

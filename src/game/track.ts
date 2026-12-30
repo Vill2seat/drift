@@ -4,10 +4,12 @@ import type { BuiltTrackData } from '../shared/trackMath.ts';
 import type { TrackMetadata } from '../shared/types.ts';
 import { GRAPHICS_PRESETS, type GraphicsQualityConfig } from './graphicsSettings.ts';
 import type { ProceduralTexturePack } from './textures.ts';
+import { buildWorldTrackScene } from './worldTrackScene.ts';
 
 export interface BuiltTrackScene {
   group: THREE.Group;
   exportGroup: THREE.Group;
+  updateStreaming?: (x: number, z: number) => number;
   dispose: () => void;
 }
 
@@ -32,6 +34,9 @@ export function buildTrackScene(
   textures: ProceduralTexturePack,
   quality: GraphicsQualityConfig = GRAPHICS_PRESETS.high,
 ): BuiltTrackScene {
+  if (trackData.world) {
+    return buildWorldTrackScene(trackData, meta, textures, quality);
+  }
   const disposables: { dispose: () => void }[] = [];
   const trackRes = <T extends { dispose: () => void }>(res: T): T => {
     disposables.push(res);

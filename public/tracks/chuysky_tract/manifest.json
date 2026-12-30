@@ -1,0 +1,473 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-30T06:26:15.998Z",
+  "locationId": "chuysky_tract",
+  "name": "Чуйский тракт — Чике-Таман",
+  "region": "Республика Алтай, Россия (км 655–659)",
+  "roadRef": "R-256 (M-52)",
+  "stats": {
+    "sourceMode": "cached_snapshot",
+    "originGeo": {
+      "lat": 50.6444,
+      "lon": 86.3127,
+      "ele": 1295
+    },
+    "elevationBaseM": 1164,
+    "lengthMeters": 4276,
+    "minElevationM": 1171,
+    "maxElevationM": 1292,
+    "elevationGainM": 121,
+    "maxGradePercent": 11.3,
+    "maxBankDeg": 5,
+    "crossSlopePercent": 2,
+    "avgWidthMeters": 10.81,
+    "chunkCount": 8,
+    "junctionCount": 4,
+    "signCount": 16,
+    "colliderTriCount": 5696,
+    "roadMeshTriCount": 5696,
+    "terrainTriCount": 15618,
+    "guardrailSpanCount": 15,
+    "treeCount": 712,
+    "rockCount": 244
+  },
+  "fullGlbFile": "chuysky_tract_full.glb",
+  "chunks": [
+    {
+      "id": "chunk_00",
+      "index": 0,
+      "startIdx": 0,
+      "endIdx": 97,
+      "startS": 0,
+      "endS": 583,
+      "lengthMeters": 583,
+      "center": {
+        "x": 143.7,
+        "y": 37.7,
+        "z": -194.5
+      },
+      "bounds": {
+        "minX": -34.3,
+        "minY": 8.7,
+        "minZ": -414.1,
+        "maxX": 321.7,
+        "maxY": 66.8,
+        "maxZ": 25.1
+      },
+      "glbFile": "chunks/chunk_00.glb",
+      "colliderTriCount": 776,
+      "signCount": 3,
+      "junctionCount": 1
+    },
+    {
+      "id": "chunk_01",
+      "index": 1,
+      "startIdx": 97,
+      "endIdx": 194,
+      "startS": 583,
+      "endS": 1165,
+      "lengthMeters": 583,
+      "center": {
+        "x": 469,
+        "y": 72.9,
+        "z": -183.7
+      },
+      "bounds": {
+        "minX": 265.6,
+        "minY": 42.9,
+        "minZ": -398.7,
+        "maxX": 672.5,
+        "maxY": 102.9,
+        "maxZ": 31.3
+      },
+      "glbFile": "chunks/chunk_01.glb",
+      "colliderTriCount": 776,
+      "signCount": 1,
+      "junctionCount": 0
+    },
+    {
+      "id": "chunk_02",
+      "index": 2,
+      "startIdx": 194,
+      "endIdx": 290,
+      "startS": 1165,
+      "endS": 1742,
+      "lengthMeters": 577,
+      "center": {
+        "x": 617.5,
+        "y": 104.4,
+        "z": -265.4
+      },
+      "bounds": {
+        "minX": 497.4,
+        "minY": 78.9,
+        "minZ": -535.6,
+        "maxX": 737.6,
+        "maxY": 130,
+        "maxZ": 4.7
+      },
+      "glbFile": "chunks/chunk_02.glb",
+      "colliderTriCount": 768,
+      "signCount": 4,
+      "junctionCount": 0
+    },
+    {
+      "id": "chunk_03",
+      "index": 3,
+      "startIdx": 290,
+      "endIdx": 387,
+      "startS": 1742,
+      "endS": 2324,
+      "lengthMeters": 583,
+      "center": {
+        "x": 750.1,
+        "y": 125,
+        "z": -469.7
+      },
+      "bounds": {
+        "minX": 533.1,
+        "minY": 106.2,
+        "minZ": -628,
+        "maxX": 967,
+        "maxY": 143.8,
+        "maxZ": -311.4
+      },
+      "glbFile": "chunks/chunk_03.glb",
+      "colliderTriCount": 776,
+      "signCount": 2,
+      "junctionCount": 1
+    },
+    {
+      "id": "chunk_04",
+      "index": 4,
+      "startIdx": 387,
+      "endIdx": 483,
+      "startS": 2324,
+      "endS": 2901,
+      "lengthMeters": 577,
+      "center": {
+        "x": 951.6,
+        "y": 101.3,
+        "z": -164.2
+      },
+      "bounds": {
+        "minX": 785,
+        "minY": 67.5,
+        "minZ": -369.5,
+        "maxX": 1118.2,
+        "maxY": 135.1,
+        "maxZ": 41.2
+      },
+      "glbFile": "chunks/chunk_04.glb",
+      "colliderTriCount": 768,
+      "signCount": 3,
+      "junctionCount": 1
+    },
+    {
+      "id": "chunk_05",
+      "index": 5,
+      "startIdx": 483,
+      "endIdx": 580,
+      "startS": 2901,
+      "endS": 3483,
+      "lengthMeters": 583,
+      "center": {
+        "x": 1236.8,
+        "y": 60.1,
+        "z": -217.8
+      },
+      "bounds": {
+        "minX": 1060.8,
+        "minY": 28.7,
+        "minZ": -455,
+        "maxX": 1412.7,
+        "maxY": 91.4,
+        "maxZ": 19.4
+      },
+      "glbFile": "chunks/chunk_05.glb",
+      "colliderTriCount": 776,
+      "signCount": 2,
+      "junctionCount": 0
+    },
+    {
+      "id": "chunk_06",
+      "index": 6,
+      "startIdx": 580,
+      "endIdx": 677,
+      "startS": 3483,
+      "endS": 4066,
+      "lengthMeters": 583,
+      "center": {
+        "x": 1606.2,
+        "y": 27.7,
+        "z": -264.1
+      },
+      "bounds": {
+        "minX": 1361.6,
+        "minY": 3.1,
+        "minZ": -455.9,
+        "maxX": 1850.9,
+        "maxY": 52.3,
+        "maxZ": -72.2
+      },
+      "glbFile": "chunks/chunk_06.glb",
+      "colliderTriCount": 776,
+      "signCount": 1,
+      "junctionCount": 1
+    },
+    {
+      "id": "chunk_07",
+      "index": 7,
+      "startIdx": 677,
+      "endIdx": 712,
+      "startS": 4066,
+      "endS": 4276,
+      "lengthMeters": 210,
+      "center": {
+        "x": 1929.5,
+        "y": 12.8,
+        "z": -103.1
+      },
+      "bounds": {
+        "minX": 1799,
+        "minY": -1.2,
+        "minZ": -138.1,
+        "maxX": 2060.1,
+        "maxY": 26.8,
+        "maxZ": -68.1
+      },
+      "glbFile": "chunks/chunk_07.glb",
+      "colliderTriCount": 280,
+      "signCount": 0,
+      "junctionCount": 0
+    }
+  ],
+  "driftZones": [
+    {
+      "id": "z1",
+      "name": "Катунский вход",
+      "startS": 565,
+      "endS": 769,
+      "direction": "right",
+      "multiplier": 1.4
+    },
+    {
+      "id": "z2",
+      "name": "Серпантин Чике-Таман",
+      "startS": 931,
+      "endS": 1273,
+      "direction": "left",
+      "multiplier": 1.41
+    },
+    {
+      "id": "z3",
+      "name": "Подъёмная дуга",
+      "startS": 1279,
+      "endS": 1393,
+      "direction": "left",
+      "multiplier": 1.45
+    },
+    {
+      "id": "z4",
+      "name": "Перевальная связка",
+      "startS": 1532,
+      "endS": 1874,
+      "direction": "right",
+      "multiplier": 1.45
+    },
+    {
+      "id": "z5",
+      "name": "Смотровая шпилька",
+      "startS": 2042,
+      "endS": 2360,
+      "direction": "right",
+      "multiplier": 1.4
+    },
+    {
+      "id": "z6",
+      "name": "Спуск в долину",
+      "startS": 2408,
+      "endS": 2751,
+      "direction": "left",
+      "multiplier": 1.38
+    },
+    {
+      "id": "z7",
+      "name": "Нижний вираж",
+      "startS": 2799,
+      "endS": 3087,
+      "direction": "left",
+      "multiplier": 1.45
+    },
+    {
+      "id": "z8",
+      "name": "Финальный свиппер",
+      "startS": 3129,
+      "endS": 3345,
+      "direction": "right",
+      "multiplier": 1.41
+    }
+  ],
+  "junctions": [
+    {
+      "id": "j_10005",
+      "s": 481,
+      "kind": "t_junction",
+      "name": "Съезд к долине",
+      "angleDeg": 69
+    },
+    {
+      "id": "j_10018",
+      "s": 2066,
+      "kind": "viewpoint",
+      "name": "Смотровая площадка",
+      "angleDeg": 74
+    },
+    {
+      "id": "j_10024",
+      "s": 2799,
+      "kind": "t_junction",
+      "name": "Старый Чуйский тракт",
+      "angleDeg": 65
+    },
+    {
+      "id": "j_10032",
+      "s": 3784,
+      "kind": "pullout",
+      "name": "Площадка отдыха",
+      "angleDeg": 96
+    }
+  ],
+  "signs": [
+    {
+      "id": "s_0",
+      "s": 24,
+      "kind": "speed_limit",
+      "value": 70,
+      "label": "70"
+    },
+    {
+      "id": "s_1",
+      "s": 2024,
+      "kind": "pass_summit",
+      "value": 1292,
+      "label": "Чике-Таман 1295 м"
+    },
+    {
+      "id": "s_2",
+      "s": 276,
+      "kind": "steep_climb",
+      "value": 7,
+      "label": "7%"
+    },
+    {
+      "id": "s_3",
+      "s": 613,
+      "kind": "steep_climb",
+      "value": 10,
+      "label": "10%"
+    },
+    {
+      "id": "s_4",
+      "s": 1670,
+      "kind": "steep_climb",
+      "value": 7,
+      "label": "7%"
+    },
+    {
+      "id": "s_5",
+      "s": 2342,
+      "kind": "steep_descent",
+      "value": 10,
+      "label": "10%"
+    },
+    {
+      "id": "s_6",
+      "s": 2823,
+      "kind": "steep_descent",
+      "value": 8,
+      "label": "8%"
+    },
+    {
+      "id": "s_7",
+      "s": 3207,
+      "kind": "steep_descent",
+      "value": 7,
+      "label": "7%"
+    },
+    {
+      "id": "s_8",
+      "s": 414,
+      "kind": "intersection",
+      "label": "Съезд к долине"
+    },
+    {
+      "id": "s_9",
+      "s": 2000,
+      "kind": "intersection",
+      "label": "Смотровая площадка"
+    },
+    {
+      "id": "s_10",
+      "s": 2733,
+      "kind": "intersection",
+      "label": "Старый Чуйский тракт"
+    },
+    {
+      "id": "s_11",
+      "s": 3718,
+      "kind": "intersection",
+      "label": "Площадка отдыха"
+    },
+    {
+      "id": "s_12",
+      "s": 1171,
+      "kind": "curve_left",
+      "value": 60
+    },
+    {
+      "id": "s_13",
+      "s": 1315,
+      "kind": "curve_left",
+      "value": 60
+    },
+    {
+      "id": "s_14",
+      "s": 1508,
+      "kind": "curve_right",
+      "value": 60
+    },
+    {
+      "id": "s_15",
+      "s": 2997,
+      "kind": "curve_left",
+      "value": 60
+    }
+  ],
+  "attribution": [
+    {
+      "source": "OpenStreetMap",
+      "license": "ODbL 1.0",
+      "requiredText": "© OpenStreetMap contributors (ODbL)",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "source": "Copernicus DEM GLO-30",
+      "license": "ESA Free & Open Access",
+      "requiredText": "European Space Agency (ESA). Copernicus Global Digital Elevation Model (GLO-30).",
+      "url": "https://dataspace.copernicus.eu/"
+    },
+    {
+      "source": "OpenTopography",
+      "license": "OpenTopography API Terms",
+      "requiredText": "Distributed by OpenTopography (COP30 API)",
+      "url": "https://opentopography.org/"
+    },
+    {
+      "source": "OSM2World",
+      "license": "LGPL-3.0 (toolchain, ODbL data)",
+      "requiredText": "Road & 3D feature extraction scheme compatible with OSM2World",
+      "url": "https://osm2world.org/"
+    }
+  ]
+}

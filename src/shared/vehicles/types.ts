@@ -5,7 +5,9 @@
 
 export type Manufacturer = 'Nissan' | 'Toyota' | 'Mazda' | 'Honda';
 
-export type VehicleModelStatus = 'procedural_detailed' | 'procedural_mvp' | 'placeholder_pending';
+export type VehicleModelStatus = 'procedural_detailed' | 'procedural_mvp' | 'blender_glb' | 'placeholder_pending';
+
+export type DrivetrainLayout = 'RWD' | 'AWD' | 'FWD';
 
 export type DiffType = 'open' | 'helical' | 'torsen' | 'viscous' | 'mechanical_1way' | 'mechanical_2way';
 
@@ -147,11 +149,37 @@ export interface VehicleConfig {
   displayName: string;
   playable: boolean;
   modelStatus: VehicleModelStatus;
-  drivetrain: 'RWD';
+  drivetrain: DrivetrainLayout;
+  /** Optional AWD rear torque share (e.g. 0.72 for ATTESA E-TS). Ignored for RWD/FWD. */
+  awdRearTorqueShare?: number;
+  engineBayLocation?: 'front' | 'mid';
   bodyStyle: 'hatch' | 'coupe' | 'sedan' | 'roadster';
-  visualPreset: 's15' | 'jzx100' | 'r34' | 's13' | 's14' | 'r32' | 'r33' | 'ae86' | 'jzx90' | 'a80' | 'fc' | 'fd' | 'na' | 's2000';
+  visualPreset:
+    | 's15'
+    | 'jzx100'
+    | 'r34'
+    | 's13'
+    | 's14'
+    | 'r32'
+    | 'r33'
+    | 'r32_gtr'
+    | 'r33_gtr'
+    | 'r34_gtr'
+    | 'ae86'
+    | 'jzx90'
+    | 'mark2_jzx90'
+    | 'mark2_jzx100'
+    | 'a80'
+    | 'fc'
+    | 'fd'
+    | 'na'
+    | 'nb'
+    | 's2000'
+    | 'nsx_na1'
+    | 'civic_eg6'
+    | 'integra_dc2';
   hasVisibleEngineBay: boolean;
-  wingStyle: 'none' | 'lip' | 'factory_s15' | 'factory_r34' | 'gt' | 'ducktail';
+  wingStyle: 'none' | 'lip' | 'factory_s15' | 'factory_r34' | 'factory_gtr' | 'factory_nsx' | 'factory_dc2' | 'gt' | 'ducktail';
   summary: string;
   engine: EngineSpec;
   transmission: TransmissionSpec;
@@ -286,6 +314,19 @@ export interface VehiclePhysicsProfile {
   tires: TirePhysicsConfig;
   brakes: BrakePhysicsConfig;
   benchmarks: ReferenceBenchmarks;
+}
+
+/** Metadata describing reference provenance, GLB drop-in path, and license status for each vehicle */
+export interface VehicleAssetMetadata {
+  vehicleId: string;
+  trimFullName: string;
+  year: number;
+  glbDropInPath: string;
+  modelSource: 'procedural_production_rig' | 'blender_glb';
+  licenseStatus: 'original_procedural_commercial_safe' | 'licensed_third_party_glb';
+  referenceSources: string[];
+  implementedParts: string[];
+  externalAssetSearchNotes: string;
 }
 
 /** Multiplayer-safe compact payload referencing vehicle ID + validated factory setup */

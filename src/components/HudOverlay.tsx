@@ -11,6 +11,7 @@ interface HudOverlayProps {
   activeSurface: PhysicsSurfaceId;
   diffOverride: DiffOverrideMode;
   muted: boolean;
+  isMultiplayer?: boolean;
   onToggleMute: () => void;
   onCycleCamera: () => void;
   onRestart: () => void;
@@ -35,6 +36,7 @@ export function HudOverlay({
   activeSurface,
   diffOverride,
   muted,
+  isMultiplayer = false,
   onToggleMute,
   onCycleCamera,
   onRestart,
@@ -185,8 +187,8 @@ export function HudOverlay({
           )}
         </div>
 
-        {/* Top-right Total Score & Track Progress (hidden in skidpad) */}
-        {worldMode === 'track' ? (
+        {/* Top-right Total Score & Track Progress (hidden in skidpad & multiplayer where MultiplayerHudStrip occupies top-right) */}
+        {worldMode === 'track' && !isMultiplayer ? (
           <div className="rounded-sm border border-white/12 bg-[#0b0e14]/82 px-3.5 py-2 text-right min-w-[164px]">
             <div className="text-[11px] text-neutral-400">Очки заезда</div>
             <div className="font-display text-2xl font-bold leading-tight text-white tabular-nums">

@@ -6,6 +6,7 @@ import type { VehicleConfig } from './types.ts';
 
 export * from './types.ts';
 export * from './setup.ts';
+export * from './assetManifest.ts';
 
 /** Playable MVP trio delivered first, in exact priority order. */
 export const MVP_VEHICLES: VehicleConfig[] = [

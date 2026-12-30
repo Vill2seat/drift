@@ -1,0 +1,58 @@
+{
+  "meta": {
+    "id": "chunk_05",
+    "index": 5,
+    "startIdx": 483,
+    "endIdx": 580,
+    "startS": 2901,
+    "endS": 3483,
+    "lengthMeters": 583,
+    "center": {
+      "x": 1236.8,
+      "y": 60.1,
+      "z": -217.8
+    },
+    "bounds": {
+      "minX": 1060.8,
+      "minY": 28.7,
+      "minZ": -455,
+      "maxX": 1412.7,
+      "maxY": 91.4,
+      "maxZ": 19.4
+    },
+    "glbFile": "chunks/chunk_05.glb",
+    "colliderTriCount": 776,
+    "signCount": 2,
+    "junctionCount": 0
+  },
+  "signs": [
+    {
+      "id": "s_7",
+      "s": 3207,
+      "kind": "steep_descent",
+      "side": 1,
+      "pos": {
+        "x": 1175.63,
+        "y": 57.79,
+        "z": -278.82
+      },
+      "yaw": 2.7636,
+      "value": 7,
+      "label": "7%"
+    },
+    {
+      "id": "s_15",
+      "s": 2997,
+      "kind": "curve_left",
+      "side": 1,
+      "pos": {
+        "x": 1164.06,
+        "y": 68.96,
+        "z": -75.15
+      },
+      "yaw": 2.6212,
+      "value": 60
+    }
+  ],
+  "junctions": []
+}

@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "id": "chunk_07",
+    "index": 7,
+    "startIdx": 677,
+    "endIdx": 712,
+    "startS": 4066,
+    "endS": 4276,
+    "lengthMeters": 210,
+    "center": {
+      "x": 1929.5,
+      "y": 12.8,
+      "z": -103.1
+    },
+    "bounds": {
+      "minX": 1799,
+      "minY": -1.2,
+      "minZ": -138.1,
+      "maxX": 2060.1,
+      "maxY": 26.8,
+      "maxZ": -68.1
+    },
+    "glbFile": "chunks/chunk_07.glb",
+    "colliderTriCount": 280,
+    "signCount": 0,
+    "junctionCount": 0
+  },
+  "signs": [],
+  "junctions": []
+}

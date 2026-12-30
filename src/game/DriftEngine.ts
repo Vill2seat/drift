@@ -30,12 +30,17 @@ import { buildSkidpadScene, type BuiltSkidpadScene } from './skidpad.ts';
 import { createProceduralTextures, type ProceduralTexturePack } from './textures.ts';
 import { buildTrackScene, exportTrackToGlb, type BuiltTrackScene } from './track.ts';
 import { VehicleController, type VehicleInput } from './VehicleController.ts';
-import { buildVehicleRig, type VehicleRig } from './vehicles.ts';
+import { ClientPrediction } from './netcode/ClientPrediction.ts';
+import type { NetworkClient } from './netcode/NetworkClient.ts';
+import { RemoteCarManager } from './netcode/RemoteCarManager.ts';
+import { exportVehicleRigToGlb } from './carBuilder/assetPipeline.ts';
+import { buildVehicleRig, type TurnSignalMode, type VehicleRig } from './vehicles.ts';
 
 export interface DriftEngineCallbacks {
   onTelemetry: (data: HudTelemetry) => void;
   onRunFinished: (summary: RunSummary) => void;
   onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 const isSoftwareGl = (() => {
@@ -73,6 +78,11 @@ export class DriftEngine {
   private effects: DriftEffectsSystem;
   private audio: DriftAudioEngine;
   private callbacks: DriftEngineCallbacks;
+  private mpSession: NetworkClient | null = null;
+  private prediction = new ClientPrediction();
+  private remoteCars: RemoteCarManager | null = null;
+  private netInputAccum = 0;
+  private latestRemoteScores = new Map<string, number>();
 
   private spec: VehicleConfig;
   private paintColor: string;
@@ -86,6 +96,9 @@ export class DriftEngine {
   private hoodOpen = false;
   private doorsOpen = false;
   private trunkOpen = false;
+  private headlightsOn = true;
+  private turnSignal: TurnSignalMode = 'off';
+  private wipersOn = false;
   private cameraRoll = 0;
 
   // Interactive Garage orbit inspection (supports mouse/touch drag + presets!)
@@ -124,10 +137,12 @@ export class DriftEngine {
   private onKeyUpBound: (e: KeyboardEvent) => void;
   private onResizeBound: () => void;
   private onContextLostBound: (e: Event) => void;
+  private onContextRestoredBound: () => void;
   private onPointerDownBound: (e: PointerEvent) => void;
   private onPointerMoveBound: (e: PointerEvent) => void;
   private onPointerUpBound: () => void;
   private onWheelBound: (e: WheelEvent) => void;
+  private loopErrorLogged = false;
 
   constructor(
     container: HTMLElement,
@@ -277,6 +292,7 @@ export class DriftEngine {
 
     this.effects = new DriftEffectsSystem(this.textures.smokeMap);
     this.scene.add(this.effects.group);
+    this.remoteCars = new RemoteCarManager(this.scene, this.textures);
 
     this.applySceneAtmosphere(false);
     this.syncVehicleVisuals();
@@ -295,6 +311,9 @@ export class DriftEngine {
     this.onContextLostBound = (e: Event) => {
       e.preventDefault();
       this.callbacks.onContextLost?.();
+    };
+    this.onContextRestoredBound = () => {
+      this.callbacks.onContextRestored?.();
     };
     this.onPointerDownBound = (e: PointerEvent) => {
       if (this.screen !== 'garage') return;
@@ -326,6 +345,7 @@ export class DriftEngine {
     window.addEventListener('keyup', this.onKeyUpBound);
     window.addEventListener('resize', this.onResizeBound);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLostBound);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestoredBound);
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDownBound);
     window.addEventListener('pointermove', this.onPointerMoveBound);
     window.addEventListener('pointerup', this.onPointerUpBound);
@@ -372,8 +392,27 @@ export class DriftEngine {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
       e.preventDefault();
     }
+    if (this.screen === 'playing' && (code === 'Enter' || code === 'Space')) {
+      const active = document.activeElement;
+      if (active instanceof HTMLButtonElement || active instanceof HTMLAnchorElement) {
+        e.preventDefault();
+        active.blur();
+      }
+    }
     this.keys.add(code);
     this.audio.unlock();
+
+    if (code === 'KeyL') {
+      this.setHeadlightsOn(!this.headlightsOn);
+    } else if (code === 'KeyQ') {
+      this.setTurnSignalMode(this.turnSignal === 'left' ? 'off' : 'left');
+    } else if (code === 'KeyE') {
+      this.setTurnSignalMode(this.turnSignal === 'right' ? 'off' : 'right');
+    } else if (code === 'KeyX') {
+      this.setTurnSignalMode(this.turnSignal === 'hazard' ? 'off' : 'hazard');
+    } else if (code === 'KeyV') {
+      this.setWipersOn(!this.wipersOn);
+    }
 
     if (this.screen === 'playing') {
       if (code === 'KeyC') {
@@ -389,6 +428,13 @@ export class DriftEngine {
   }
 
   private handleKeyUp(e: KeyboardEvent): void {
+    if (this.screen === 'playing' && (e.code === 'Space' || e.code === 'Enter')) {
+      const active = document.activeElement;
+      if (active instanceof HTMLButtonElement || active instanceof HTMLAnchorElement) {
+        e.preventDefault();
+        active.blur();
+      }
+    }
     this.keys.delete(e.code);
   }
 
@@ -406,9 +452,12 @@ export class DriftEngine {
     this.touchInput = { ...this.touchInput, ...partial };
   }
 
-  public setScreen(screen: GameScreen): void {
+  public setScreen(screen: GameScreen, options?: { skipReset?: boolean }): void {
     this.screen = screen;
     if (screen === 'playing') {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
       this.hoodOpen = false;
       this.doorsOpen = false;
       this.trunkOpen = false;
@@ -420,7 +469,7 @@ export class DriftEngine {
       this.skidpadScene.group.visible = this.worldMode === 'skidpad';
       this.applySceneAtmosphere(true);
       this.audio.unlock();
-      if (this.worldMode === 'track') {
+      if (this.worldMode === 'track' && !options?.skipReset) {
         this.restartRun();
       }
     } else if (screen === 'garage') {
@@ -455,6 +504,7 @@ export class DriftEngine {
     this.controller.setWorldMode(this.worldMode);
     this.scorer.reset();
     this.effects.clear();
+    this.finishTriggered = false;
     this.syncVehicleVisuals();
     const st = this.controller.state;
     this.garageStage.setPosition(st.x, st.y, st.z);
@@ -590,11 +640,46 @@ export class DriftEngine {
     }
   }
 
+  public setHeadlightsOn(on: boolean): void {
+    this.headlightsOn = on;
+  }
+
+  public setTurnSignalMode(mode: TurnSignalMode): void {
+    this.turnSignal = mode;
+  }
+
+  public setWipersOn(on: boolean): void {
+    this.wipersOn = on;
+    this.vehicleRig.setWipersOn(on);
+  }
+
+  public getHeadlightsOn(): boolean {
+    return this.headlightsOn;
+  }
+
+  public getTurnSignalMode(): TurnSignalMode {
+    return this.turnSignal;
+  }
+
+  public getWipersOn(): boolean {
+    return this.wipersOn;
+  }
+
   public setGarageCameraPreset(preset: GarageCameraPreset): void {
     this.garagePreset = preset;
     this.userOrbitedAt = performance.now();
 
     if (preset === 'engine') {
+      if (this.spec.engineBayLocation === 'mid') {
+        this.trunkOpen = true;
+        this.vehicleRig.setTrunkOpen(true);
+        this.garageOrbitAngle = Math.PI - 0.52;
+        this.garageOrbitPitch = 0.52;
+        this.garageOrbitDist = 3.2;
+        this.garagePivotOffset.set(0, 0.82, 1.05);
+        this.garageTargetFov = 38;
+        return;
+      }
       this.hoodOpen = true;
       this.vehicleRig.setHoodOpen(true);
       this.garageOrbitAngle = 0.52;
@@ -699,6 +784,11 @@ export class DriftEngine {
   }
 
   public restartRun(): void {
+    if (this.mpSession?.isConnected) {
+      this.mpSession.sendResetPos();
+      this.prediction.reset();
+      return;
+    }
     this.controller.resetToStart();
     this.scorer.reset();
     this.effects.clear();
@@ -707,6 +797,86 @@ export class DriftEngine {
     this.syncVehicleVisuals();
     this._camCurrLook.set(this.controller.state.x, this.controller.state.y + 1.4, this.controller.state.z);
     this.updateCamera(1.0);
+  }
+
+  /** Attach an active Colyseus 0.18 multiplayer session (enables prediction, reconciliation & remote cars). */
+  public attachMultiplayerSession(session: NetworkClient, trackId: string, slotIndex: number): void {
+    this.detachMultiplayerSession();
+    this.mpSession = session;
+    this.prediction.reset();
+    this.latestRemoteScores.clear();
+    this.netInputAccum = 0;
+    this.setWorldMode('track');
+    this.setTrack(trackId);
+    this.controller.spawnAtGridSlot(slotIndex);
+    session.setTrackLength(this.trackData.totalLength);
+
+    session.setCallbacks({
+      onLocalAuthoritative: (auth) => {
+        if (!this.mpSession) return;
+        const res = this.prediction.reconcile(this.controller, auth);
+        this.mpSession.reportPredictionStats(res.errorMeters, this.prediction.pendingCount);
+      },
+      onRemoteAdded: (sid, vehicleId, paintHex, displayName) => {
+        this.remoteCars?.addOrUpdateMeta(sid, vehicleId, paintHex, displayName);
+      },
+      onRemoteRemoved: (sid) => {
+        this.remoteCars?.remove(sid);
+        this.latestRemoteScores.delete(sid);
+      },
+      onRaceReset: (newSlot) => {
+        this.controller.spawnAtGridSlot(newSlot);
+        this.prediction.reset();
+        this.scorer.reset();
+        this.effects.clear();
+      },
+      onSnapshot: (snap) => {
+        for (const p of snap.players) {
+          if (!p.isLocal) {
+            this.latestRemoteScores.set(p.sessionId, p.totalScore + Math.round(p.activeCombo * p.multiplier));
+            this.remoteCars?.addOrUpdateMeta(p.sessionId, p.vehicleId, p.paintHex, p.displayName);
+          }
+        }
+        this.externalMpSnapshotCb?.(snap);
+      },
+      onDrop: (code) => this.externalMpDropCb?.(code),
+      onReconnect: () => this.externalMpReconnectCb?.(),
+      onLeave: (code) => {
+        this.detachMultiplayerSession();
+        this.externalMpLeaveCb?.(code);
+      },
+    });
+    this.scorer.reset();
+    this.effects.clear();
+    this.finishTriggered = false;
+    this.setScreen('playing', { skipReset: true });
+    this.syncVehicleVisuals();
+    this._camCurrLook.set(this.controller.state.x, this.controller.state.y + 1.4, this.controller.state.z);
+    this.updateCamera(1.0);
+  }
+
+  private externalMpSnapshotCb: ((snap: import('./netcode/NetworkClient.ts').NetworkRoomSnapshot) => void) | null = null;
+  private externalMpDropCb: ((code?: number) => void) | null = null;
+  private externalMpReconnectCb: (() => void) | null = null;
+  private externalMpLeaveCb: ((code?: number) => void) | null = null;
+
+  public setMultiplayerUiCallbacks(cbs: {
+    onSnapshot?: (snap: import('./netcode/NetworkClient.ts').NetworkRoomSnapshot) => void;
+    onDrop?: (code?: number) => void;
+    onReconnect?: () => void;
+    onLeave?: (code?: number) => void;
+  }): void {
+    this.externalMpSnapshotCb = cbs.onSnapshot ?? null;
+    this.externalMpDropCb = cbs.onDrop ?? null;
+    this.externalMpReconnectCb = cbs.onReconnect ?? null;
+    this.externalMpLeaveCb = cbs.onLeave ?? null;
+  }
+
+  public detachMultiplayerSession(): void {
+    this.mpSession = null;
+    this.prediction.reset();
+    this.latestRemoteScores.clear();
+    this.remoteCars?.clearAll();
   }
 
   public finishNow(): void {
@@ -726,6 +896,10 @@ export class DriftEngine {
 
   public async exportGlb(): Promise<void> {
     await exportTrackToGlb(this.trackScene.exportGroup, `${this.activeTrackId}_track.glb`);
+  }
+
+  public async exportVehicleGlb(): Promise<void> {
+    await exportVehicleRigToGlb(this.vehicleRig, `${this.spec.id}.glb`);
   }
 
   private readInput(): VehicleInput {
@@ -749,7 +923,11 @@ export class DriftEngine {
     const rig = this.vehicleRig;
     const fToeRad = (this.setup.toeFront * Math.PI) / 180;
 
-    rig.root.position.set(pose.x, pose.y, pose.z);
+    rig.root.position.set(
+      pose.x + (this.mpSession ? this.prediction.smoothOffsetX : 0),
+      pose.y + (this.mpSession ? this.prediction.smoothOffsetY : 0),
+      pose.z + (this.mpSession ? this.prediction.smoothOffsetZ : 0),
+    );
     rig.root.rotation.order = 'YXZ';
     rig.root.rotation.set(
       this.screen === 'garage' ? 0 : pose.roadPitchRad,
@@ -762,7 +940,12 @@ export class DriftEngine {
 
     const inp = this.readInput();
     const braking = inp.brake > 0.05 || inp.handbrake;
-    rig.brakeLightMaterial.emissiveIntensity = braking ? 2.9 : 0.85;
+    rig.setLightsState({
+      headlights: this.headlightsOn,
+      turnSignal: this.turnSignal,
+      reverse: st.gear === -1,
+      braking,
+    });
 
     for (let i = 0; i < rig.wheels.length; i++) {
       const w = rig.wheels[i];
@@ -947,14 +1130,53 @@ export class DriftEngine {
     const rawDt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
     this.lastTime = now;
 
-    this.vehicleRig.updateClosuresAnim(rawDt);
-    const liveRpm = this.screen === 'playing' ? this.controller.state.rpm : this.spec.engine.idleRpm;
-    const liveThrottle = this.screen === 'playing' ? this.readInput().throttle : 0;
-    this.vehicleRig.updateEngineAnim(rawDt, liveRpm, liveThrottle);
+    try {
+      this.vehicleRig.updateClosuresAnim(rawDt);
+      const liveRpm = this.screen === 'playing' ? this.controller.state.rpm : this.spec.engine.idleRpm;
+      const liveSpeed = this.screen === 'playing' ? Math.abs(this.controller.state.speedKmh) : 0;
+      const liveThrottle = this.screen === 'playing' ? this.readInput().throttle : 0;
+      this.vehicleRig.updateEngineAnim(rawDt, liveRpm, liveThrottle);
+      this.vehicleRig.setLightsState({
+        headlights: this.headlightsOn,
+        turnSignal: this.turnSignal,
+        reverse: this.screen === 'playing' && this.controller.state.gear === -1,
+        braking: this.screen === 'playing' && (this.readInput().brake > 0.05 || this.readInput().handbrake),
+      });
+      this.vehicleRig.updateLightsAndWipers(rawDt, now * 0.001, liveRpm, liveSpeed);
 
     if (this.screen === 'playing') {
       const input = this.readInput();
-      this.controller.step(rawDt, input);
+      if (this.mpSession?.isConnected) {
+        // Fixed 30 Hz network input cadence (matches server setFixedTimestep!)
+        this.netInputAccum += rawDt;
+        const netStep = 1 / 30;
+        if (this.netInputAccum >= netStep) {
+          this.netInputAccum = Math.min(this.netInputAccum - netStep, netStep);
+          const cmd = this.prediction.recordAndNextSeq(netStep, input.throttle, input.brake, input.steer, input.handbrake);
+          this.mpSession.sendInput(cmd);
+        }
+        this.prediction.decayVisualOffset(rawDt);
+
+        const roomState = this.mpSession.currentRoom?.state;
+        const frozen = roomState?.phase === 'countdown' || roomState?.phase === 'finished';
+        this.controller.step(
+          rawDt,
+          frozen ? { throttle: 0, brake: 1, steer: 0, handbrake: true } : input,
+        );
+
+        // Update smooth interpolated remote vehicles
+        if (this.remoteCars) {
+          const nowMs = performance.now();
+          for (const sid of this.mpSession.getRemoteSessionIds()) {
+            const pose = this.mpSession.getRemoteInterpolatedPose(sid, nowMs);
+            if (pose) {
+              this.remoteCars.updateCar(sid, pose, this.latestRemoteScores.get(sid) ?? 0, rawDt);
+            }
+          }
+        }
+      } else {
+        this.controller.step(rawDt, input);
+      }
       const st = this.controller.state;
 
       if (st.wallImpact > 0.18) {
@@ -962,7 +1184,7 @@ export class DriftEngine {
       }
 
       const zone = this.worldMode === 'track' ? getActiveDriftZone(this.trackData, st.trackS) : null;
-      if (this.worldMode === 'track') {
+      if (this.worldMode === 'track' && !this.mpSession) {
         this.scorer.step({
           dt: rawDt,
           speedKmh: st.speedKmh,
@@ -1009,6 +1231,7 @@ export class DriftEngine {
 
       if (
         this.worldMode === 'track' &&
+        !this.mpSession &&
         !this.finishTriggered &&
         st.trackS >= this.trackData.totalLength * 0.965 &&
         st.speedMs > 2
@@ -1061,8 +1284,18 @@ export class DriftEngine {
     }
     this.keyLight.target.position.set(st.x, st.y, st.z);
 
-    this.updateCamera(rawDt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.worldMode === 'track') {
+      this.trackScene.updateStreaming?.(st.x, st.z);
+    }
+
+      this.updateCamera(rawDt);
+      this.renderer.render(this.scene, this.camera);
+    } catch (err) {
+      if (!this.loopErrorLogged) {
+        this.loopErrorLogged = true;
+        console.error('[DriftEngine] Frame error caught (continuing):', err);
+      }
+    }
 
     if (isSoftwareGl) {
       this.afterDraw(this.loop);
@@ -1079,16 +1312,24 @@ export class DriftEngine {
     window.removeEventListener('keyup', this.onKeyUpBound);
     window.removeEventListener('resize', this.onResizeBound);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLostBound);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestoredBound);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDownBound);
     window.removeEventListener('pointermove', this.onPointerMoveBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
     this.renderer.domElement.removeEventListener('wheel', this.onWheelBound);
     this.audio.dispose();
     this.effects.dispose();
+    this.remoteCars?.clearAll();
     this.vehicleRig.dispose();
     this.garageStage.dispose();
     this.trackScene.dispose();
     this.skidpadScene.dispose();
+    this.skyDome.geometry.dispose();
+    this.skyMat.dispose();
+    if (this.scene.environment) {
+      this.scene.environment.dispose();
+      this.scene.environment = null;
+    }
     this.textures.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

@@ -137,6 +137,7 @@ export function buildEngineBay(ctx: EngineBuildContext): EngineBuildResult {
   const isTwinTurbo = spec.engine.aspiration === 'Twin-Turbo';
   const isF20C = code.includes('F20C');
   const isRB = code.includes('RB');
+  const isRb26 = code.includes('RB26');
   const isRb20 = code.includes('RB20');
   const isRbNeo = code.includes('NEO');
   const isCA18 = code.includes('CA18');
@@ -149,40 +150,52 @@ export function buildEngineBay(ctx: EngineBuildContext): EngineBuildResult {
   const is2JZGE = is2JZ && !isTurbo;
   const isB6 = code.includes('B6');
   const isBP = code.includes('BP');
+  const isC30A = code.includes('C30A');
+  const isB16 = code.includes('B16A');
+  const isB18 = code.includes('B18C');
+  const isVtecFwd = isB16 || isB18;
 
-  const engineVariantId = isSrRedTop
-    ? 'SR20DET_REDTOP'
-    : isSrS15
-      ? 'SR20DET_S15_VTC'
-      : isRbNeo
-        ? 'RB25DET_NEO'
-        : is1JZNonVvti
-          ? '1JZ-GTE_TT'
-          : is1JZ
-            ? '1JZ-GTE_VVTI'
-            : is2JZGE
-              ? '2JZ-GE_NA'
-              : is2JZ
-                ? '2JZ-GTE_VVTI'
-                : is13BREW
-                  ? '13B-REW'
-                  : is13BT
-                    ? '13B-T'
-                    : isF20C
-                      ? 'F20C'
-                      : is4AGE
-                        ? '4A-GEU'
-                        : isCA18
-                          ? 'CA18DET'
-                          : isB6
-                            ? 'B6ZE'
-                            : isBP
-                              ? 'BP-ZE'
-                              : isRb20
-                                ? 'RB20DET'
-                                : isRB
-                                  ? 'RB25DET'
-                                  : 'SR20DET_VTC';
+  const engineVariantId = isC30A
+    ? 'C30A_V6_VTEC'
+    : isB18
+      ? 'B18C_TYPE_R'
+      : isB16
+        ? 'B16A_SIR'
+        : isRb26
+          ? 'RB26DETT'
+          : isSrRedTop
+            ? 'SR20DET_REDTOP'
+            : isSrS15
+              ? 'SR20DET_S15_VTC'
+              : isRbNeo
+                ? 'RB25DET_NEO'
+                : is1JZNonVvti
+                  ? '1JZ-GTE_TT'
+                  : is1JZ
+                    ? '1JZ-GTE_VVTI'
+                    : is2JZGE
+                      ? '2JZ-GE_NA'
+                      : is2JZ
+                        ? '2JZ-GTE_VVTI'
+                        : is13BREW
+                          ? '13B-REW'
+                          : is13BT
+                            ? '13B-T'
+                            : isF20C
+                              ? 'F20C'
+                              : is4AGE
+                                ? '4A-GEU'
+                                : isCA18
+                                  ? 'CA18DET'
+                                  : isB6
+                                    ? 'B6ZE'
+                                    : isBP
+                                      ? 'BP-ZE'
+                                      : isRb20
+                                        ? 'RB20DET'
+                                        : isRB
+                                          ? 'RB25DET'
+                                          : 'SR20DET_VTC';
 
   // --- Shared PBR Materials ---
   const bayMat = track(new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.88, metalness: 0.16 }));
@@ -209,10 +222,18 @@ export function buildEngineBay(ctx: EngineBuildContext): EngineBuildResult {
   let coverHex = 0xb8c0cc;
   let coverRough = 0.3;
   let coverMetal = 0.78;
-  if (isF20C || isSrRedTop) {
+  if (isF20C || isSrRedTop || isC30A || isB18) {
     coverHex = 0x991b1b; // iconic Honda/Nissan wrinkle red!
     coverRough = 0.65;
     coverMetal = 0.22;
+  } else if (isRb26) {
+    coverHex = 0x4b5563; // iconic GT-R metallic gunmetal twin-cam covers
+    coverRough = 0.38;
+    coverMetal = 0.7;
+  } else if (isB16) {
+    coverHex = 0x27272a;
+    coverRough = 0.56;
+    coverMetal = 0.35;
   } else if (isRbNeo) {
     coverHex = 0x374151;
     coverRough = 0.42;
@@ -244,7 +265,7 @@ export function buildEngineBay(ctx: EngineBuildContext): EngineBuildResult {
   const coverMat = track(
     new THREE.MeshStandardMaterial({
       color: coverHex,
-      ...(isF20C || isSrRedTop ? {} : { map: brushedAlloyMap }),
+      ...(isF20C || isSrRedTop || isC30A || isB18 || isB16 ? {} : { map: brushedAlloyMap }),
       roughness: coverRough,
       metalness: coverMetal,
     }),
@@ -454,7 +475,88 @@ export function buildEngineBay(ctx: EngineBuildContext): EngineBuildResult {
   );
 
   // --- 5. Engine-Specific Upper Architecture ---
-  if (isRotary) {
+  if (isC30A) {
+    // Iconic Honda NSX NA1 transverse 90° V6 DOHC VTEC (mid-engine bay!)
+    const v6Group = new THREE.Group();
+    v6Group.position.set(0, bayBaseY + 0.02, centerZ);
+    const vBlock = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.22, 0.34)), castAlloyMat);
+    v6Group.add(vBlock);
+    for (const bSign of [-1, 1] as const) {
+      const bank = new THREE.Mesh(track(new THREE.BoxGeometry(0.54, 0.085, 0.16)), coverMat);
+      bank.position.set(0, 0.115, bSign * 0.145);
+      bank.rotation.x = bSign * 0.48;
+      v6Group.add(bank);
+      const badgePlate = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.012, 0.055)), plateMat);
+      badgePlate.position.set(0, 0.155, bSign * 0.168);
+      badgePlate.rotation.x = bSign * 0.48;
+      v6Group.add(badgePlate);
+    }
+    // Signature top 6-runner VTEC intake plenum
+    const plenum = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.075, 0.17)), alloyMat);
+    plenum.position.set(0, 0.165, 0);
+    v6Group.add(plenum);
+    for (let i = 0; i < 6; i++) {
+      const rx = -0.2 + i * 0.08;
+      const runner = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 8)), castAlloyMat);
+      runner.rotation.x = Math.PI / 2;
+      runner.position.set(rx, 0.145, (i % 2 === 0 ? 1 : -1) * 0.08);
+      v6Group.add(runner);
+    }
+    // Strut tower cross brace across NSX mid bay
+    const nsxBrace = new THREE.Mesh(track(new THREE.BoxGeometry(hoodW * 0.84, 0.024, 0.036)), darkMetalMat);
+    nsxBrace.position.set(0, 0.19, 0.16);
+    v6Group.add(nsxBrace);
+    engineBlockGroup.add(v6Group);
+  } else if (isVtecFwd) {
+    // Authentic Transverse Honda B16A / B18C DOHC VTEC inline-4 (block mounted East-West!)
+    const transGrp = new THREE.Group();
+    transGrp.position.set(-0.08, bayBaseY + 0.03, centerZ + 0.04);
+    const tBlock = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.22, 0.28)), castAlloyMat);
+    const tHead = new THREE.Mesh(track(new THREE.BoxGeometry(0.54, 0.085, 0.24)), castAlloyMat);
+    tHead.position.y = 0.12;
+    const tCover = new THREE.Mesh(track(new THREE.BoxGeometry(0.52, 0.068, 0.21)), coverMat);
+    tCover.position.y = 0.185;
+    const coilStrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.02, 0.06)), darkMetalMat);
+    coilStrip.position.y = 0.218;
+    const gearbox = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.22, 0.28)), castAlloyMat);
+    gearbox.position.set(0.36, -0.02, 0);
+    transGrp.add(tBlock, tHead, tCover, coilStrip, gearbox);
+    // Exposed cam gears on left side (-X)
+    for (const cz of [-0.065, 0.065]) {
+      const cg = makePulley(0.042, 0.022, isB18 ? redMat : alloyMat, darkMetalMat, track);
+      cg.rotation.y = Math.PI / 2;
+      cg.position.set(-0.285, 0.16, cz);
+      transGrp.add(cg);
+      pulleys.push(cg);
+    }
+    // Cast intake plenum behind head + 4-2-1 exhaust header in front
+    const plenum = new THREE.Mesh(track(new THREE.CylinderGeometry(0.048, 0.048, 0.44, 12)), alloyMat);
+    plenum.rotation.z = Math.PI / 2;
+    plenum.position.set(0, 0.11, 0.21);
+    transGrp.add(plenum);
+    for (let i = 0; i < 4; i++) {
+      const px = -0.17 + i * 0.112;
+      addCurvedTube(
+        transGrp,
+        [
+          new THREE.Vector3(px, 0.09, -0.12),
+          new THREE.Vector3(px, 0.04, -0.22),
+          new THREE.Vector3(0, -0.14, -0.18),
+        ],
+        0.017,
+        isB18 ? heatShieldMat : bronzeMat,
+        8,
+        6,
+        track,
+      );
+    }
+    if (isB18) {
+      const typeRBrace = new THREE.Mesh(track(new THREE.BoxGeometry(hoodW * 0.84, 0.024, 0.036)), plateMat);
+      typeRBrace.position.set(0.08, 0.21, 0.26);
+      transGrp.add(typeRBrace);
+    }
+    engineBlockGroup.add(transGrp);
+  } else if (isRotary) {
     // Twin rotor figure-8 housings + front/center/rear cast iron plates!
     const rotorGeo = track(new THREE.CylinderGeometry(0.14, 0.14, 0.095, 16));
     rotorGeo.rotateX(Math.PI / 2);
@@ -572,7 +674,7 @@ export function buildEngineBay(ctx: EngineBuildContext): EngineBuildResult {
     }
 
     // Spark-plug / coil-pack valley strip
-    const valleyMat = isRbNeo
+    const valleyMat = isRbNeo || isRb26
       ? redMat
       : isF20C || isSrRedTop
         ? hoseMat

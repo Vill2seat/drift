@@ -1,5 +1,5 @@
 import { Download, FileJson, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { BuiltTrackData } from '../shared/trackMath.ts';
 
 interface TrackBuilderModalProps {
@@ -10,6 +10,14 @@ interface TrackBuilderModalProps {
 
 export function TrackBuilderModal({ trackData, onExportGlb, onClose }: TrackBuilderModalProps) {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const svgData = useMemo(() => {
     const samples = trackData.samples;
@@ -80,13 +88,23 @@ export function TrackBuilderModal({ trackData, onExportGlb, onClose }: TrackBuil
   };
 
   const handleJson = () => {
+    const world = trackData.world;
     const manifest = {
-      id: 'chuysky_tract',
-      source: 'OpenStreetMap + DEM Pipeline (Blueprint)',
+      id: world?.locationId ?? 'chuysky_tract',
+      name: world?.name ?? 'Чуйский тракт',
+      roadRef: world?.roadRef,
+      source: world
+        ? `World Generation Pipeline (${world.stats.sourceMode})`
+        : 'Spline Track Builder',
       lengthMeters: Math.round(trackData.totalLength),
-      elevationMin: Math.round(trackData.minY),
-      elevationMax: Math.round(trackData.maxY),
+      elevationMin: world?.stats.minElevationM ?? Math.round(trackData.minY),
+      elevationMax: world?.stats.maxElevationM ?? Math.round(trackData.maxY),
       sampleCount: trackData.samples.length,
+      chunks: world?.chunks.length ?? 1,
+      colliderTriCount: trackData.collider?.triangles.length ?? 0,
+      junctions: world?.junctions.length ?? 0,
+      signs: world?.signs.length ?? 0,
+      attribution: world?.attribution ?? [],
       driftZones: trackData.driftZones,
       waypoints: trackData.samples
         .filter((_, i) => i % 4 === 0)
@@ -114,9 +132,14 @@ export function TrackBuilderModal({ trackData, onExportGlb, onClose }: TrackBuil
       <div className="w-full max-w-4xl rounded-sm border border-white/15 bg-[#0f131b] p-5 text-neutral-100 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-3">
           <div>
-            <h2 className="font-display text-xl font-bold text-white">Track Builder — Чуйский тракт</h2>
+            <h2 className="font-display text-xl font-bold text-white">
+              Track Builder — {trackData.world?.name ?? 'Чуйский тракт'}
+            </h2>
             <p className="mt-0.5 text-xs text-neutral-400 tabular-nums">
-              Длина {(trackData.totalLength / 1000).toFixed(2)} км · Перепад {Math.round(trackData.maxY - trackData.minY)} м · {trackData.samples.length} узлов сплайна · {trackData.driftZones.length} зон дрифта
+              Длина {(trackData.totalLength / 1000).toFixed(2)} км · Перепад {Math.round(trackData.maxY - trackData.minY)} м · {trackData.samples.length} узлов · {trackData.driftZones.length} зон дрифта
+              {trackData.world
+                ? ` · ${trackData.world.stats.chunkCount} чанков · ${trackData.world.stats.colliderTriCount} колл. треуг.`
+                : ''}
             </p>
           </div>
           <button
@@ -160,8 +183,15 @@ export function TrackBuilderModal({ trackData, onExportGlb, onClose }: TrackBuil
               <path d={svgData.elevPath} fill="none" stroke="#f59e0b" strokeWidth="2.5" />
             </svg>
             <p className="mt-2 text-xs text-neutral-400">
-              Формат готов к импорту данных OpenStreetMap (Overpass) и высотных сеток SRTM / Copernicus DEM с последующим экспортом в бинарный GLB.
+              {trackData.world
+                ? `Уклон до ${trackData.world.stats.maxGradePercent}% · Банковка до ${trackData.world.stats.maxBankDeg}° · Поперечный уклон ${trackData.world.stats.crossSlopePercent}% · Перекрёстков: ${trackData.world.stats.junctionCount} · Знаков: ${trackData.world.stats.signCount}.`
+                : 'Формат готов к импорту данных OpenStreetMap (Overpass) и высотных сеток SRTM / Copernicus DEM с последующим экспортом в бинарный GLB.'}
             </p>
+            {trackData.world && (
+              <p className="mt-1.5 text-[11px] leading-snug text-neutral-500">
+                Источники: {trackData.world.attribution.map((a) => a.requiredText).join(' · ')}
+              </p>
+            )}
           </div>
         </div>
 

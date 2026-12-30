@@ -9,6 +9,8 @@ export interface InteriorBuildResult {
   shifterPivot: THREE.Group;
   brakePedalPivot: THREE.Group;
   throttlePedalPivot: THREE.Group;
+  tachNeedlePivot: THREE.Group;
+  speedNeedlePivot: THREE.Group;
   driverEyeLocal: THREE.Vector3;
   interiorStyleId: string;
 }
@@ -83,35 +85,48 @@ export function buildInterior(
   const passX = -driverX;
   const preset = spec.visualPreset;
 
-  const isExecutive = preset === 'jzx90' || preset === 'jzx100';
-  const isRetro80s = preset === 'ae86' || preset === 'fc' || preset === 's13';
+  const isExecutive =
+    preset === 'jzx90' || preset === 'jzx100' || preset === 'mark2_jzx90' || preset === 'mark2_jzx100';
+  const isRetro80s = preset === 'ae86' || preset === 'fc' || preset === 's13' || preset === 'civic_eg6';
   const isSupra = preset === 'a80';
   const isS2000 = preset === 's2000';
-  const isSkyline = preset === 'r32' || preset === 'r33' || preset === 'r34';
+  const isSkyline =
+    preset === 'r32' ||
+    preset === 'r33' ||
+    preset === 'r34' ||
+    preset === 'r32_gtr' ||
+    preset === 'r33_gtr' ||
+    preset === 'r34_gtr';
   const isFD = preset === 'fd';
-  const isNA = preset === 'na';
+  const isNA = preset === 'na' || preset === 'nb';
+  const isNSX = preset === 'nsx_na1';
+  const isDC2 = preset === 'integra_dc2';
 
   const interiorStyleId = isSupra
     ? 'SUPRA_WRAP_COCKPIT'
     : isS2000
       ? 'S2000_DIGITAL_ROADSTER'
-      : isExecutive
-        ? `CHASER_${preset.toUpperCase()}_OPTITRON`
-        : isSkyline
-          ? `SKYLINE_${preset.toUpperCase()}_POD`
-          : isFD
-            ? 'RX7_FD_SCULPTED'
-            : isNA
-              ? 'MX5_NA_CLASSIC'
-              : isRetro80s
-                ? `${preset.toUpperCase()}_WEDGE_80S`
-                : `SILVIA_${preset.toUpperCase()}_SPORT`;
+      : isNSX
+        ? 'NSX_NA1_WRAP_COCKPIT'
+        : isDC2
+          ? 'INTEGRA_DC2_TYPE_R'
+          : isExecutive
+            ? `${preset.toUpperCase()}_OPTITRON`
+            : isSkyline
+              ? `${preset.toUpperCase()}_POD`
+              : isFD
+                ? 'RX7_FD_SCULPTED'
+                : isNA
+                  ? `MX5_${preset.toUpperCase()}_ROADSTER`
+                  : isRetro80s
+                    ? `${preset.toUpperCase()}_WEDGE`
+                    : `SILVIA_${preset.toUpperCase()}_SPORT`;
 
   const dashHex = isRetro80s ? 0x1b1d22 : isExecutive ? 0x1e2228 : 0x16191f;
   const seatHex =
-    isS2000 || isFD
-      ? 0x7f1d1d
-      : preset === 'r34'
+    isS2000 || isFD || isDC2 || isNSX
+      ? 0x991b1b
+      : preset === 'r34' || preset === 'r34_gtr'
         ? 0x1e3a5f
         : preset === 'ae86'
           ? 0x3b2f2a
@@ -200,6 +215,22 @@ export function buildInterior(
   gaugePlane.rotation.x = -0.16;
   g.add(gaugePlane);
 
+  // Live animated 3D red tachometer & speedometer gauge needles!
+  const makeNeedle = (nx: number) => {
+    const piv = new THREE.Group();
+    piv.position.set(driverX + nx, beltY + 0.052, dashZ + 0.193);
+    piv.rotation.x = -0.16;
+    const arm = new THREE.Mesh(track(new THREE.BoxGeometry(0.004, 0.036, 0.004)), redMat);
+    arm.position.y = 0.015;
+    const cap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 8)), alloyMat);
+    cap.rotation.x = Math.PI / 2;
+    piv.add(arm, cap);
+    g.add(piv);
+    return piv;
+  };
+  const tachNeedlePivot = makeNeedle(-0.075);
+  const speedNeedlePivot = makeNeedle(0.075);
+
   // Signature Center Stack Features
   if (isSupra) {
     // Iconic Supra MK4 angled driver-centric cockpit wall!
@@ -208,8 +239,8 @@ export function buildInterior(
     wrap.rotation.y = -0.45;
     g.add(wrap);
   } else if (isSkyline) {
-    // Skyline center auxiliary gauge pod / R34 MFD screen!
-    if (preset === 'r34') {
+    // Skyline center auxiliary gauge pod / R34 GT-R MFD screen!
+    if (preset === 'r34' || preset === 'r34_gtr') {
       const mfd = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 0.11, 0.04)), screenMat);
       mfd.position.set(0, beltY + 0.06, dashZ + 0.18);
       g.add(mfd);
@@ -410,6 +441,8 @@ export function buildInterior(
     shifterPivot,
     brakePedalPivot,
     throttlePedalPivot,
+    tachNeedlePivot,
+    speedNeedlePivot,
     driverEyeLocal,
     interiorStyleId,
   };

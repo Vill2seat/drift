@@ -11,6 +11,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useState } from 'react';
+import { CarGalleryModal } from './CarGalleryModal.tsx';
 import { TRACK_CATALOG, getTrackMetadata } from '../shared/tracks/chuyskyTract.ts';
 import type { GameModeId } from '../shared/types.ts';
 import {
@@ -39,6 +40,9 @@ interface GarageOverlayProps {
   hoodOpen: boolean;
   doorsOpen: boolean;
   trunkOpen: boolean;
+  headlightsOn: boolean;
+  turnSignal: 'off' | 'left' | 'right' | 'hazard';
+  wipersOn: boolean;
   selectedMode: GameModeId;
   selectedTrackId: string;
   graphicsQuality: GraphicsQuality;
@@ -52,6 +56,10 @@ interface GarageOverlayProps {
   onToggleHood: () => void;
   onToggleDoors: () => void;
   onToggleTrunk: () => void;
+  onToggleHeadlights: () => void;
+  onCycleTurnSignal: () => void;
+  onToggleWipers: () => void;
+  onExportVehicleGlb: () => void;
   onSelectCameraPreset: (preset: GarageCameraPreset) => void;
   onSelectTrack: (trackId: string) => void;
   onChangeQuality: (quality: GraphicsQuality) => void;
@@ -59,6 +67,7 @@ interface GarageOverlayProps {
   onStartRace: () => void;
   onStartSkidpad: () => void;
   onOpenTrackBuilder: () => void;
+  onOpenMultiplayer?: () => void;
 }
 
 const CAMERA_PRESETS: { id: GarageCameraPreset; label: string; tech?: boolean }[] = [
@@ -78,8 +87,8 @@ const QUALITY_ORDER: GraphicsQuality[] = ['low', 'medium', 'high'];
 
 const MODE_OPTIONS: { id: GameModeId; label: string; meta: string; live: boolean }[] = [
   { id: 'solo', label: 'Свободный заезд', meta: 'Соло · все 4 трассы', live: true },
-  { id: 'drift_battle', label: 'Drift Battle', meta: 'Этап F5 · 4–8 игроков', live: false },
-  { id: 'tandem_drift', label: 'Tandem Drift', meta: 'Этап F5 · Lead / Chase', live: false },
+  { id: 'drift_battle', label: 'Drift Battle', meta: 'Онлайн · 2–8 игроков', live: true },
+  { id: 'tandem_drift', label: 'Tandem Drift', meta: 'Онлайн · Lead / Chase', live: true },
 ];
 
 const BRAND_FILTERS: { id: BrandFilter; label: string }[] = [
@@ -161,6 +170,9 @@ export function GarageOverlay({
   hoodOpen,
   doorsOpen,
   trunkOpen,
+  headlightsOn,
+  turnSignal,
+  wipersOn,
   selectedMode,
   selectedTrackId,
   graphicsQuality,
@@ -174,6 +186,10 @@ export function GarageOverlay({
   onToggleHood,
   onToggleDoors,
   onToggleTrunk,
+  onToggleHeadlights,
+  onCycleTurnSignal,
+  onToggleWipers,
+  onExportVehicleGlb,
   onSelectCameraPreset,
   onSelectTrack,
   onChangeQuality,
@@ -181,11 +197,13 @@ export function GarageOverlay({
   onStartRace,
   onStartSkidpad,
   onOpenTrackBuilder,
+  onOpenMultiplayer,
 }: GarageOverlayProps) {
   const [tab, setTab] = useState<GarageTab>('fleet');
   const [dockOpen, setDockOpen] = useState(true);
   const [brand, setBrand] = useState<BrandFilter>('all');
   const [techMode, setTechMode] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
 
   const activeTrackMeta = getTrackMetadata(selectedTrackId);
   const schema = activeVehicle.setupSchema;
@@ -280,6 +298,15 @@ export function GarageOverlay({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenMultiplayer && (
+            <button
+              type="button"
+              onClick={onOpenMultiplayer}
+              className="whitespace-nowrap shrink-0 rounded-sm border border-amber-400/45 bg-amber-500/12 px-3.5 py-2 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/24 hover:text-white cursor-pointer"
+            >
+              Онлайн
+            </button>
+          )}
           <button
             type="button"
             onClick={onStartSkidpad}
@@ -307,7 +334,7 @@ export function GarageOverlay({
             {activeVehicle.displayName}
           </h1>
           <p className="mt-1 text-xs text-neutral-300 tabular-nums">
-            {activeVehicle.year} · {activeVehicle.market} · {activeVehicle.engine.code} · {activeVehicle.engine.horsepowerPs} л.с. · {activeVehicle.engine.torqueNm} Н·м · {activeVehicle.dimensions.curbWeightKg} кг
+            {activeVehicle.year} · {activeVehicle.market} · {activeVehicle.drivetrain} · {activeVehicle.engine.code} · {activeVehicle.engine.horsepowerPs} л.с. · {activeVehicle.engine.torqueNm} Н·м · {activeVehicle.dimensions.curbWeightKg} кг
             {bestScore > 0 ? ` · Рекорд ${bestScore.toLocaleString('ru-RU')}` : ''}
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -367,9 +394,70 @@ export function GarageOverlay({
             >
               {techMode ? 'Обычный вид' : 'Тех. осмотр'}
             </button>
+            <button
+              type="button"
+              onClick={onToggleHeadlights}
+              className={`rounded-sm border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                headlightsOn
+                  ? 'border-amber-300 bg-amber-400/20 text-amber-100'
+                  : 'border-white/20 bg-[#0b0e14]/75 text-neutral-200 hover:border-amber-300/60 hover:text-white'
+              }`}
+            >
+              {headlightsOn ? 'Фары: вкл (L)' : 'Фары: выкл (L)'}
+            </button>
+            <button
+              type="button"
+              onClick={onCycleTurnSignal}
+              className={`rounded-sm border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                turnSignal !== 'off'
+                  ? 'border-orange-400 bg-orange-500/20 text-orange-200'
+                  : 'border-white/20 bg-[#0b0e14]/75 text-neutral-200 hover:border-orange-400/60 hover:text-white'
+              }`}
+            >
+              {turnSignal === 'off'
+                ? 'Поворотники'
+                : turnSignal === 'left'
+                  ? '← Левый'
+                  : turnSignal === 'right'
+                    ? 'Правый →'
+                    : 'Аварийка'}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleWipers}
+              className={`rounded-sm border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                wipersOn
+                  ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                  : 'border-white/20 bg-[#0b0e14]/75 text-neutral-200 hover:border-cyan-400/60 hover:text-white'
+              }`}
+            >
+              {wipersOn ? 'Дворники: вкл' : 'Дворники'}
+            </button>
+            <button
+              type="button"
+              onClick={onExportVehicleGlb}
+              className="rounded-sm border border-white/20 bg-[#0b0e14]/75 px-2.5 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:border-white/45 hover:text-white cursor-pointer"
+            >
+              Экспорт GLB
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !galleryOpen;
+                setGalleryOpen(next);
+                if (next) setDockOpen(false);
+              }}
+              className={`rounded-sm border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                galleryOpen
+                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                  : 'border-white/20 bg-[#0b0e14]/75 text-neutral-200 hover:border-sky-400/60 hover:text-white'
+              }`}
+            >
+              {galleryOpen ? 'Закрыть аудит' : 'Ракурсы / Аудит'}
+            </button>
           </div>
           <p className="mt-1.5 text-[10px] text-neutral-400">
-            Мышь: осмотр · Колесо: зум · Подвеска: {activeVehicle.suspension.front} / {activeVehicle.suspension.rear}
+            Мышь: осмотр · Колесо: зум · L: фары · Q/E/X: поворотники · V: дворники · {activeVehicle.suspension.front} / {activeVehicle.suspension.rear}
           </p>
         </div>
 
@@ -809,6 +897,15 @@ export function GarageOverlay({
           </div>
         )}
       </div>
+      {galleryOpen && (
+        <CarGalleryModal
+          activeVehicle={activeVehicle}
+          activeCameraPreset={activeCameraPreset}
+          onSelectVehicle={onSelectVehicle}
+          onSelectCameraPreset={onSelectCameraPreset}
+          onClose={() => setGalleryOpen(false)}
+        />
+      )}
     </div>
   );
 }

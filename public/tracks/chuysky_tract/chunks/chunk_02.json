@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "id": "chunk_02",
+    "index": 2,
+    "startIdx": 194,
+    "endIdx": 290,
+    "startS": 1165,
+    "endS": 1742,
+    "lengthMeters": 577,
+    "center": {
+      "x": 617.5,
+      "y": 104.4,
+      "z": -265.4
+    },
+    "bounds": {
+      "minX": 497.4,
+      "minY": 78.9,
+      "minZ": -535.6,
+      "maxX": 737.6,
+      "maxY": 130,
+      "maxZ": 4.7
+    },
+    "glbFile": "chunks/chunk_02.glb",
+    "colliderTriCount": 768,
+    "signCount": 4,
+    "junctionCount": 0
+  },
+  "signs": [
+    {
+      "id": "s_4",
+      "s": 1670,
+      "kind": "steep_climb",
+      "side": 1,
+      "pos": {
+        "x": 543.74,
+        "y": 109.08,
+        "z": -439.17
+      },
+      "yaw": 2.9272,
+      "value": 7,
+      "label": "7%"
+    },
+    {
+      "id": "s_12",
+      "s": 1171,
+      "kind": "curve_left",
+      "side": 1,
+      "pos": {
+        "x": 653.26,
+        "y": 88.48,
+        "z": -23
+      },
+      "yaw": 2.1755,
+      "value": 60
+    },
+    {
+      "id": "s_13",
+      "s": 1315,
+      "kind": "curve_left",
+      "side": 1,
+      "pos": {
+        "x": 713.3,
+        "y": 96.93,
+        "z": -156.37
+      },
+      "yaw": -3.0723,
+      "value": 60
+    },
+    {
+      "id": "s_14",
+      "s": 1508,
+      "kind": "curve_right",
+      "side": 1,
+      "pos": {
+        "x": 589.4,
+        "y": 102.86,
+        "z": -306.11
+      },
+      "yaw": -2.2061,
+      "value": 60
+    }
+  ],
+  "junctions": []
+}

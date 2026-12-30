@@ -1,0 +1,45 @@
+{
+  "meta": {
+    "id": "chunk_01",
+    "index": 1,
+    "startIdx": 97,
+    "endIdx": 194,
+    "startS": 583,
+    "endS": 1165,
+    "lengthMeters": 583,
+    "center": {
+      "x": 469,
+      "y": 72.9,
+      "z": -183.7
+    },
+    "bounds": {
+      "minX": 265.6,
+      "minY": 42.9,
+      "minZ": -398.7,
+      "maxX": 672.5,
+      "maxY": 102.9,
+      "maxZ": 31.3
+    },
+    "glbFile": "chunks/chunk_01.glb",
+    "colliderTriCount": 776,
+    "signCount": 1,
+    "junctionCount": 0
+  },
+  "signs": [
+    {
+      "id": "s_3",
+      "s": 613,
+      "kind": "steep_climb",
+      "side": 1,
+      "pos": {
+        "x": 314.3,
+        "y": 54.22,
+        "z": -344.45
+      },
+      "yaw": 0.9361,
+      "value": 10,
+      "label": "10%"
+    }
+  ],
+  "junctions": []
+}
